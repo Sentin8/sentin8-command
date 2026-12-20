@@ -1,0 +1,15 @@
+{
+  "vertical": "sentin8",
+  "services": [
+    {
+      "service_type": "sentin8:command",
+      "subdomain": "command",
+      "binary": "sentin8-command",
+      "telemetry_property": {
+        "slug": "command",
+        "name": "Sentin8:Command Platform Telemetry"
+      },
+      "exposure": "internal"
+    }
+  ]
+}

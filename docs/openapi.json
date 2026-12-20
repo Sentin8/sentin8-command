@@ -1,0 +1,1689 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "sentin8-command",
+    "description": "Sentin8 tenant environment command center.",
+    "license": {
+      "name": "MIT OR Apache-2.0",
+      "identifier": "MIT OR Apache-2.0"
+    },
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/v1/admin/command/chats": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Adapt an SDUI form to the typed Command create-chat API.",
+        "operationId": "create_chat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreateChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:chat:write": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/command/decisions": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Adapt an SDUI decision form.",
+        "operationId": "decide_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPlanDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:plan:approve": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/command/execute": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Adapt an SDUI concrete step execution form.",
+        "operationId": "execute_step",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminResumeStepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStepRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:run:write": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/command/plans": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Adapt an SDUI form to the typed Command plan API.",
+        "operationId": "create_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreatePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:plan:write": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/command/resume": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Adapt an SDUI reconciliation form.",
+        "operationId": "resume_step",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminResumeStepRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStepRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:run:write": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/command/runs": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Adapt an SDUI apply form.",
+        "operationId": "create_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreateRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:run:write": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/command/turns": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Adapt an SDUI form to the typed Command turn API.",
+        "operationId": "chat_turn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminChatTurnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTurnRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:chat:write": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/command/verify": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Adapt an SDUI verification form.",
+        "operationId": "verify_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminVerifyRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:run:read": []
+          }
+        ]
+      }
+    },
+    "/v1/admin/ui/{page}": {
+      "get": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Return the Command-owned SDUI command-center page.",
+        "operationId": "get_admin_ui",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SDUI page"
+          }
+        }
+      }
+    },
+    "/v1/environment-builds": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Create a lifecycle plan without mutating Sys.",
+        "operationId": "create_lifecycle_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLifecyclePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:plan:write": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-change-plans": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Create an immutable plan from an accepted draft.",
+        "operationId": "create_plan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:plan:write": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-change-plans/{id}": {
+      "get": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Return one visible immutable plan.",
+        "operationId": "get_plan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:plan:read": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-change-plans/{id}/decisions": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Record an append-only decision under live Command policy.",
+        "operationId": "decide_plan",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRecord"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Digest mismatch"
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:plan:approve": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-change-runs": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Start an approved plan run. Steps are claimed separately by the runner.",
+        "operationId": "create_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:run:write": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-change-runs/{id}": {
+      "get": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Return one visible run.",
+        "operationId": "get_run",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:run:read": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-change-runs/{id}/cancel": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Cancel a run before it claims more work.",
+        "operationId": "cancel_run",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:run:write": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-change-runs/{id}/steps/{position}/execute": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Execute the next concrete, server-generated step under the caller's live authority.",
+        "description": "Completed evidence is reused. Unknown and blocked outcomes are visible and\nrequire explicit reconciliation rather than an unconditional replay.",
+        "operationId": "execute_run_step",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "position",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStepRecord"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Step unavailable or blocked"
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:run:write": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-change-runs/{id}/steps/{position}/resume": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Reconcile one unknown step with the owner's authenticated read-back API.",
+        "operationId": "resume_run_step",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "position",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStepRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:run:write": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-change-runs/{id}/verify": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Verify all completed steps through their declared owner read-back operation.",
+        "operationId": "verify_run",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:run:read": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-chats": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Create a target-bound conversation and accepted draft.",
+        "operationId": "create_chat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatRecord"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Target denied"
+          },
+          "422": {
+            "description": "Invalid blueprint"
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:chat:write": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-chats/{id}": {
+      "get": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Resume a conversation and its accepted draft.",
+        "operationId": "get_chat",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatRecord"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not visible"
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:chat:read": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-chats/{id}/draft": {
+      "put": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Update an accepted draft using compare-and-set revision semantics.",
+        "operationId": "update_draft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatRecord"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision or target"
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:chat:write": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-chats/{id}/export": {
+      "get": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Export configuration without secrets or owner-specific setting values.",
+        "operationId": "export_blueprint",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlueprintExport"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:chat:read": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-chats/{id}/turns": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Ask AI for an untrusted structured proposal and commit it under Command CAS.",
+        "operationId": "chat_turn",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatTurnRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTurnRecord"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision"
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:chat:write": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-operations": {
+      "get": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Return the same target-bound operation catalog to every client surface.",
+        "operationId": "discover_operations",
+        "parameters": [
+          {
+            "name": "env_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Target-bound operation catalog"
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:operation:read": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-operations/{operation_id}/execute": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Execute an enrolled `human_invocable` operation through its exact owner path.",
+        "operationId": "execute_operation",
+        "parameters": [
+          {
+            "name": "operation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExecuteOperationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Owner response"
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:operation:run": []
+          }
+        ]
+      }
+    },
+    "/v1/environment-promotions": {
+      "post": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Create a fresh draft in the target environment from an exact bound export.",
+        "operationId": "promote_blueprint",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoteBlueprintRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatRecord"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sentin8:command:chat:write": []
+          }
+        ]
+      }
+    },
+    "/v1/health": {
+      "get": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Return the custom Command health response.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/readiness": {
+      "get": {
+        "tags": [
+          "command"
+        ],
+        "summary": "Return readiness without issuing a side-effecting owner request.",
+        "operationId": "readiness",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AdminChatTurnRequest": {
+        "type": "object",
+        "description": "SDUI chat-turn form adapter.",
+        "required": [
+          "conversation_id",
+          "expected_revision",
+          "model",
+          "input"
+        ],
+        "properties": {
+          "conversation_id": {
+            "type": "string"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "input": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminCreateChatRequest": {
+        "type": "object",
+        "description": "SDUI start-chat form adapter.",
+        "required": [
+          "title",
+          "deployment",
+          "org_id",
+          "target_env_id",
+          "blueprint_json"
+        ],
+        "properties": {
+          "blueprint_json": {
+            "type": "string"
+          },
+          "deployment": {
+            "type": "string"
+          },
+          "org_id": {
+            "type": "string"
+          },
+          "target_env_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminCreatePlanRequest": {
+        "type": "object",
+        "description": "SDUI plan form adapter.",
+        "required": [
+          "conversation_id",
+          "draft_revision"
+        ],
+        "properties": {
+          "conversation_id": {
+            "type": "string"
+          },
+          "draft_revision": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdminCreateRunRequest": {
+        "type": "object",
+        "description": "SDUI apply form.",
+        "required": [
+          "plan_id",
+          "digest"
+        ],
+        "properties": {
+          "digest": {
+            "type": "string"
+          },
+          "plan_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminPlanDecisionRequest": {
+        "type": "object",
+        "description": "SDUI plan decision form.",
+        "required": [
+          "plan_id",
+          "digest",
+          "decision"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "plan_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminResumeStepRequest": {
+        "type": "object",
+        "description": "SDUI unknown-step reconciliation form.",
+        "required": [
+          "run_id",
+          "position"
+        ],
+        "properties": {
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "run_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminVerifyRunRequest": {
+        "type": "object",
+        "description": "SDUI run verification form.",
+        "required": [
+          "run_id"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string"
+          }
+        }
+      },
+      "BlueprintExport": {
+        "type": "object",
+        "description": "A redacted, digest-bound configuration export.",
+        "required": [
+          "blueprint",
+          "digest",
+          "bindings"
+        ],
+        "properties": {
+          "bindings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "JSON Pointer paths requiring destination-specific values."
+          },
+          "blueprint": {
+            "description": "Blueprint with every owner setting value omitted."
+          },
+          "digest": {
+            "type": "string",
+            "description": "Canonical digest of the exact exported artifact."
+          }
+        }
+      },
+      "ChatRecord": {
+        "type": "object",
+        "description": "Command-owned target and accepted draft state.",
+        "required": [
+          "id",
+          "owner_sub",
+          "title",
+          "deployment",
+          "org_id",
+          "target_env_id",
+          "revision",
+          "blueprint",
+          "open_questions",
+          "messages",
+          "state"
+        ],
+        "properties": {
+          "blueprint": {
+            "description": "Accepted blueprint."
+          },
+          "deployment": {
+            "type": "string",
+            "description": "Deployment binding."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Conversation UUID."
+          },
+          "messages": {
+            "description": "Ordered authoritative Command-owned transcript."
+          },
+          "open_questions": {
+            "description": "Unresolved questions."
+          },
+          "org_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target organization."
+          },
+          "owner_sub": {
+            "type": "string",
+            "description": "Server-held owner subject."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Accepted draft revision."
+          },
+          "state": {
+            "type": "string",
+            "description": "Conversation state."
+          },
+          "target_env_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target environment."
+          },
+          "title": {
+            "type": "string",
+            "description": "Display title."
+          }
+        }
+      },
+      "ChatTurnRecord": {
+        "type": "object",
+        "description": "A validated response from optional AI-assisted drafting.",
+        "required": [
+          "chat",
+          "explanation"
+        ],
+        "properties": {
+          "chat": {
+            "$ref": "#/components/schemas/ChatRecord",
+            "description": "The accepted conversation draft after the turn."
+          },
+          "explanation": {
+            "type": "string",
+            "description": "Human-readable explanation or clarification."
+          }
+        }
+      },
+      "ChatTurnRequest": {
+        "type": "object",
+        "description": "One multi-turn input to the Command-owned conversation.",
+        "required": [
+          "expected_revision",
+          "input",
+          "model"
+        ],
+        "properties": {
+          "expected_revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Expected accepted revision."
+          },
+          "input": {
+            "type": "string",
+            "description": "Operator message."
+          },
+          "model": {
+            "type": "string",
+            "description": "Explicit model selected by the caller."
+          }
+        }
+      },
+      "CreateChatRequest": {
+        "type": "object",
+        "description": "Request to create one target-bound command conversation.",
+        "required": [
+          "title",
+          "deployment",
+          "org_id",
+          "target_env_id",
+          "blueprint"
+        ],
+        "properties": {
+          "blueprint": {
+            "description": "Initial validated blueprint envelope."
+          },
+          "deployment": {
+            "type": "string",
+            "description": "Deployment name bound to the conversation."
+          },
+          "org_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target organization UUID."
+          },
+          "target_env_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target environment UUID."
+          },
+          "title": {
+            "type": "string",
+            "description": "Operator-visible title."
+          }
+        }
+      },
+      "CreateLifecyclePlanRequest": {
+        "type": "object",
+        "description": "Reviewed organization plus first-environment build request.",
+        "required": [
+          "org_slug",
+          "org_name",
+          "env_slug",
+          "env_name"
+        ],
+        "properties": {
+          "env_name": {
+            "type": "string",
+            "description": "First environment display name."
+          },
+          "env_slug": {
+            "type": "string",
+            "description": "First environment slug."
+          },
+          "org_name": {
+            "type": "string",
+            "description": "Organization display name."
+          },
+          "org_slug": {
+            "type": "string",
+            "description": "Organization slug."
+          }
+        }
+      },
+      "CreatePlanRequest": {
+        "type": "object",
+        "description": "Request to create a plan from an accepted draft revision.",
+        "required": [
+          "conversation_id",
+          "draft_revision"
+        ],
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Conversation and draft revision to freeze."
+          },
+          "draft_revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Expected accepted revision."
+          }
+        }
+      },
+      "CreateRunRequest": {
+        "type": "object",
+        "description": "Request to start an approved plan run.",
+        "required": [
+          "plan_id",
+          "digest"
+        ],
+        "properties": {
+          "digest": {
+            "type": "string",
+            "description": "Exact plan digest accepted by the client."
+          },
+          "plan_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Exact approved plan UUID."
+          }
+        }
+      },
+      "ExecuteOperationRequest": {
+        "type": "object",
+        "description": "Request to execute one explicitly exposed owner operation.",
+        "required": [
+          "env_id"
+        ],
+        "properties": {
+          "env_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Exact target environment."
+          },
+          "request": {
+            "description": "Owner request body and scalar path bindings."
+          }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "description": "Health response.",
+        "required": [
+          "service",
+          "status"
+        ],
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "Stable service identity."
+          },
+          "status": {
+            "type": "string",
+            "description": "Health status."
+          }
+        }
+      },
+      "PlanDecisionRequest": {
+        "type": "object",
+        "description": "Plan approval decision.",
+        "required": [
+          "digest",
+          "decision"
+        ],
+        "properties": {
+          "decision": {
+            "type": "string",
+            "description": "`approved` or `rejected`."
+          },
+          "digest": {
+            "type": "string",
+            "description": "Exact plan digest being reviewed."
+          }
+        }
+      },
+      "PlanRecord": {
+        "type": "object",
+        "description": "Immutable plan summary.",
+        "required": [
+          "id",
+          "target_env_id",
+          "digest",
+          "state",
+          "steps"
+        ],
+        "properties": {
+          "digest": {
+            "type": "string",
+            "description": "Canonical digest."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Plan UUID."
+          },
+          "state": {
+            "type": "string",
+            "description": "Plan state."
+          },
+          "steps": {
+            "description": "Typed steps."
+          },
+          "target_env_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Bound target environment."
+          }
+        }
+      },
+      "PromoteBlueprintRequest": {
+        "type": "object",
+        "description": "Explicit target and destination bindings for a configuration promotion.",
+        "required": [
+          "blueprint",
+          "digest",
+          "bindings",
+          "deployment",
+          "organization",
+          "environment",
+          "org_id",
+          "env_id"
+        ],
+        "properties": {
+          "bindings": {
+            "description": "JSON Pointer to destination value mapping for omitted settings."
+          },
+          "blueprint": {
+            "description": "Exact redacted export."
+          },
+          "deployment": {
+            "type": "string",
+            "description": "Destination deployment."
+          },
+          "digest": {
+            "type": "string",
+            "description": "Digest returned by export."
+          },
+          "env_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Destination environment UUID bound to the current bearer."
+          },
+          "environment": {
+            "type": "string",
+            "description": "Destination environment slug."
+          },
+          "org_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Destination organization UUID."
+          },
+          "organization": {
+            "type": "string",
+            "description": "Destination organization slug."
+          }
+        }
+      },
+      "RunRecord": {
+        "type": "object",
+        "description": "Durable run status.",
+        "required": [
+          "id",
+          "plan_id",
+          "state",
+          "steps"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Run UUID."
+          },
+          "plan_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Plan UUID."
+          },
+          "state": {
+            "type": "string",
+            "description": "State."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Ordered server-generated step positions."
+          }
+        }
+      },
+      "RunStepRecord": {
+        "type": "object",
+        "description": "Owner execution result retained with a run step.",
+        "required": [
+          "run_id",
+          "position",
+          "state"
+        ],
+        "properties": {
+          "owner_receipt": {
+            "description": "Owner receipt after a successful authenticated request."
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Stable ordered position."
+          },
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Run UUID."
+          },
+          "state": {
+            "type": "string",
+            "description": "Current step state."
+          }
+        }
+      },
+      "UpdateDraftRequest": {
+        "type": "object",
+        "description": "Request to atomically accept a full draft candidate.",
+        "required": [
+          "expected_revision",
+          "blueprint"
+        ],
+        "properties": {
+          "blueprint": {
+            "description": "Full candidate envelope, including accepted declarations."
+          },
+          "expected_revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Revision expected by the client."
+          },
+          "open_questions": {
+            "description": "Open questions after this accepted transition."
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "command",
+      "description": "Tenant environment command center"
+    }
+  ]
+}

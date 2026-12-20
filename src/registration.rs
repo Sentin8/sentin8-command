@@ -1,0 +1,111 @@
+// SPDX-FileCopyrightText: Copyright Logically Magic Inc. <hello@logicallymagic.com>
+// SPDX-FileCopyrightText: Copyright Hamid Jahanzad <Hamid@Jahanzad.com>
+// SPDX-FileCopyrightText: Copyright Contributors to the Sentin8:Command
+// SPDX-License-Identifier: Apache-2.0
+
+//! Self-registration for Sentin8:Command.
+
+use sentin8::registration::{
+    AdminScope, AdminUi, AdminUiPage, PgRole, PolicySetDecl, Registration, SqlMigration,
+};
+
+const SQL_INIT: &str = include_str!("../sql/init.sql");
+
+const ADMIN_UI_PAGES: &[AdminUiPage] = &[AdminUiPage {
+    route: "command-center",
+    label: "Command Center",
+    ui_endpoint: "/v1/admin/ui/command-center",
+    data_endpoint: "/v1/environment-chats",
+    icon: "0xe86f",
+}];
+
+const PG_ROLES: &[PgRole] = &[PgRole {
+    scope: "sentin8:command:operation:read,sentin8:command:operation:run,sentin8:command:chat:read,sentin8:command:chat:write,sentin8:command:plan:read,sentin8:command:plan:write,sentin8:command:plan:approve,sentin8:command:run:read,sentin8:command:run:write",
+    role: "sentin8_command_service",
+    bypass_rls: false,
+    database: "sentin8",
+    cross_schema_grants: &[],
+}];
+
+const POLICIES: &[PolicySetDecl] = &[PolicySetDecl {
+    policy_set_name: "scope-mirror",
+    description: "Command action permits from the live effective scope set.",
+    policies: "permit(principal, action == Action::\"sentin8:command:operation:read\", resource) when { principal.scopes.contains(\"sentin8:command:operation:read\") };\npermit(principal, action == Action::\"sentin8:command:operation:run\", resource) when { principal.scopes.contains(\"sentin8:command:operation:run\") };\npermit(principal, action == Action::\"sentin8:command:chat:read\", resource) when { principal.scopes.contains(\"sentin8:command:chat:read\") };\npermit(principal, action == Action::\"sentin8:command:chat:write\", resource) when { principal.scopes.contains(\"sentin8:command:chat:write\") };\npermit(principal, action == Action::\"sentin8:command:plan:read\", resource) when { principal.scopes.contains(\"sentin8:command:plan:read\") };\npermit(principal, action == Action::\"sentin8:command:plan:write\", resource) when { principal.scopes.contains(\"sentin8:command:plan:write\") };\npermit(principal, action == Action::\"sentin8:command:plan:approve\", resource) when { principal.scopes.contains(\"sentin8:command:plan:approve\") };\npermit(principal, action == Action::\"sentin8:command:run:read\", resource) when { principal.scopes.contains(\"sentin8:command:run:read\") };\npermit(principal, action == Action::\"sentin8:command:run:write\", resource) when { principal.scopes.contains(\"sentin8:command:run:write\") };",
+    schema: None,
+    mode: "enforced",
+    default_enabled: true,
+}];
+
+const M2M_GRANTS: &[sentin8::registration::M2mGrant] = &[
+    sentin8::registration::M2mGrant {
+        workload: "sentin8:command-policy",
+        scopes: &["sentin8:bus:consume", "sentin8:stat:measure"],
+    },
+    sentin8::registration::M2mGrant {
+        workload: "command-policy",
+        scopes: &["sentin8:bus:consume", "sentin8:stat:measure"],
+    },
+];
+
+/// Print the registration section requested by `vertical enroll`.
+///
+/// # Errors
+///
+/// Returns an error when the registration serializer cannot emit the section.
+pub fn print(section: Option<String>) -> anyhow::Result<()> {
+    #[cfg(not(test))]
+    let dump: fn() -> serde_json::Value = crate::OPENAPI_DUMP;
+    #[cfg(test)]
+    let dump: fn() -> serde_json::Value = || serde_json::Value::Null;
+    let registration = Registration {
+        service_type: "sentin8:command",
+        subdomain: "command",
+        health_path: "/v1/health",
+        exposure: "",
+        admin_scopes: &[
+            AdminScope::Tuple(
+                "sentin8:command:operation:read",
+                "sentin8:command:operation:read",
+            ),
+            AdminScope::Tuple(
+                "sentin8:command:operation:run",
+                "sentin8:command:operation:run",
+            ),
+            AdminScope::Tuple("sentin8:command:chat:read", "sentin8:command:chat:read"),
+            AdminScope::Tuple("sentin8:command:chat:write", "sentin8:command:chat:write"),
+            AdminScope::Tuple("sentin8:command:plan:read", "sentin8:command:plan:read"),
+            AdminScope::Tuple("sentin8:command:plan:write", "sentin8:command:plan:write"),
+            AdminScope::Tuple(
+                "sentin8:command:plan:approve",
+                "sentin8:command:plan:approve",
+            ),
+            AdminScope::Tuple("sentin8:command:run:read", "sentin8:command:run:read"),
+            AdminScope::Tuple("sentin8:command:run:write", "sentin8:command:run:write"),
+        ],
+        error_codes: &[],
+        consent_providers: &[],
+        consent_flows: &[],
+        admin_ui: Some(AdminUi {
+            label: "Command Center",
+            icon: "0xe86f",
+            service_flag: "command",
+            pages: ADMIN_UI_PAGES,
+        }),
+        sql_migrations: vec![SqlMigration {
+            version: 1,
+            name: "init",
+            sql: SQL_INIT,
+        }],
+        pg_roles: PG_ROLES,
+        policies: POLICIES,
+        relations: &[],
+        event_triggers: &[],
+        schedules: &[],
+        audit_findings: None,
+        service_actions: None,
+        m2m_grants: Some(M2M_GRANTS),
+        openapi_url: "/openapi.json",
+        openapi: dump,
+    };
+    sentin8::registration::print_registration(section, &registration, dump)
+}
