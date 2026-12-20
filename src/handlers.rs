@@ -249,7 +249,11 @@ pub async fn execute_operation(
     };
     let response = request
         .header(axum::http::header::AUTHORIZATION, bearer)
-        .header("X-Sentin8-Env-Id", body.env_id.to_string())
+        // The platform tenancy contract: the owner resolves the tenant from
+        // the request, not from its platform-plane hostname (which the TLS
+        // mapping pins to the SYSTEM env). `x-sentin8-env-id` is stripped by
+        // the receiver's TLS middleware and cannot carry it.
+        .header("x-sentin8-target-env-id", body.env_id.to_string())
         .json(&body.request)
         .send()
         .await
@@ -2029,7 +2033,10 @@ pub async fn execute_run_step(
     };
     let mut owner_request = request_builder
         .header(axum::http::header::AUTHORIZATION, bearer)
-        .header("X-Sentin8-Env-Id", env_id.to_string())
+        // The platform tenancy contract (`x-sentin8-target-env-id`) - the
+        // owner's TLS middleware strips `x-sentin8-env-id` and re-derives it
+        // from the platform-plane Host mapping (the SYSTEM env).
+        .header("x-sentin8-target-env-id", env_id.to_string())
         .header("X-Idempotency-Key", &replay_key);
     if let Some(revision) = expected_revision {
         owner_request = owner_request.header(axum::http::header::IF_MATCH, revision);
