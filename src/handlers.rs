@@ -42,6 +42,43 @@ fn is_env_admin(scope: &str) -> bool {
         .any(|item| matches!(item, "sys:admin" | "sys:org:admin" | "sys:env:admin"))
 }
 
+/// Write one audit journal row on the caller's transaction through the SDK
+/// contract (`sentin8::audit::journal_insert`) - the platform owns the
+/// canonical column list and the unqualified `audit_journal` name
+/// (design/sentin8-audit-journal-provisioning-design.md §2.3).
+#[allow(clippy::too_many_arguments)]
+async fn write_audit(
+    tx: &mut sqlx::Transaction<'static, sqlx::Postgres>,
+    caller: &auth::AuthContext,
+    headers: &HeaderMap,
+    env_id: Uuid,
+    action: sentin8::audit::AuditAction,
+    resource_type: &str,
+    resource_id: &str,
+    message: &str,
+    details: serde_json::Value,
+) -> Result<(), (StatusCode, String)> {
+    let correlation_id = headers
+        .get(sentin8::middleware::context::HEADER_CORRELATION_ID)
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
+    let event = sentin8::audit::AuditEvent::builder()
+        .service("sentin8:command")
+        .action(action)
+        .resource(resource_type, resource_id)
+        .actor(caller.holding_subject(), caller.claims.token_tp.clone())
+        .tenant(Uuid::nil(), env_id)
+        .correlation_id(correlation_id)
+        .message(message)
+        .details(details)
+        .build();
+    sentin8::audit::journal_insert(&mut **tx, &event)
+        .await
+        .map_err(err_db)
+}
+
 async fn begin_tx(
     state: &AppState,
     caller: &auth::AuthContext,
@@ -443,18 +480,18 @@ pub async fn create_chat(
     .execute(&mut *tx)
     .await
     .map_err(err_db)?;
-    sqlx::query(
-        r#"INSERT INTO command.audit_journal
-            (actor_sub, action, resource_type, resource_id, payload, env_id)
-           VALUES ($1, 'create', 'conversation', $2, $3, $4)"#,
+    write_audit(
+        &mut tx,
+        &caller,
+        &headers,
+        env_id,
+        sentin8::audit::AuditAction::Create,
+        "conversation",
+        &conversation_id.to_string(),
+        "environment chat created",
+        serde_json::json!({"target_env_id": body.target_env_id, "org_id": body.org_id}),
     )
-    .bind(caller.holding_subject())
-    .bind(conversation_id.to_string())
-    .bind(serde_json::json!({"target_env_id": body.target_env_id, "org_id": body.org_id}))
-    .bind(env_id)
-    .execute(&mut *tx)
-    .await
-    .map_err(err_db)?;
+    .await?;
     tx.commit().await.map_err(err_db)?;
     Ok(Json(ChatRecord {
         id: conversation_id,
@@ -927,9 +964,18 @@ pub async fn promote_blueprint(
     .map_err(err_db)?;
     sqlx::query("INSERT INTO command.drafts (conversation_id, owner_sub, revision, blueprint, env_id) VALUES ($1,$2,0,$3,$4)")
         .bind(id).bind(caller.holding_subject()).bind(&canonical).bind(holding_env_id).execute(&mut *tx).await.map_err(err_db)?;
-    sqlx::query("INSERT INTO command.audit_journal (actor_sub, action, resource_type, resource_id, payload, env_id) VALUES ($1,'promote','conversation',$2,$3,$4)")
-        .bind(caller.holding_subject()).bind(id.to_string()).bind(serde_json::json!({"export_digest": body.digest, "target_org_id": body.org_id, "target_env_id": holding_env_id})).bind(holding_env_id)
-        .execute(&mut *tx).await.map_err(err_db)?;
+    write_audit(
+        &mut tx,
+        &caller,
+        &headers,
+        holding_env_id,
+        sentin8::audit::AuditAction::Create,
+        "conversation",
+        &id.to_string(),
+        "environment blueprint promoted into a new chat",
+        serde_json::json!({"export_digest": body.digest, "target_org_id": body.org_id, "target_env_id": holding_env_id}),
+    )
+    .await?;
     tx.commit().await.map_err(err_db)?;
     Ok(Json(ChatRecord {
         id,

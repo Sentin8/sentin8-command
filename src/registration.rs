@@ -37,6 +37,19 @@ const POLICIES: &[PolicySetDecl] = &[PolicySetDecl {
 }];
 
 const M2M_GRANTS: &[sentin8::registration::M2mGrant] = &[
+    // Shell boot step 8c: the `{leaf}-audit` pusher drains
+    // `command.audit_journal` to Sys POST /v1/audit
+    // (design/sentin8-audit-journal-provisioning-design.md §2.4).
+    sentin8::registration::M2mGrant {
+        workload: "command-audit",
+        scopes: &["sentin8:sys:audit:write"],
+    },
+    // Shell boot step 8b: the outbox relay presents the service workload
+    // (`sentin8:command`) to Bus POST /v1/produce.
+    sentin8::registration::M2mGrant {
+        workload: "sentin8:command",
+        scopes: &["sentin8:bus:produce"],
+    },
     sentin8::registration::M2mGrant {
         workload: "sentin8:command-policy",
         scopes: &["sentin8:bus:consume", "sentin8:stat:measure"],
@@ -46,6 +59,15 @@ const M2M_GRANTS: &[sentin8::registration::M2mGrant] = &[
         scopes: &["sentin8:bus:consume", "sentin8:stat:measure"],
     },
 ];
+
+/// The M2M workload grants this service self-declares at enroll.
+///
+/// Exposed so the registration contract test validates the same rows
+/// `vertical enroll` provisions into `auth.m2m_scope_grants`
+/// (design/sentin8-audit-journal-provisioning-design.md §2.4).
+pub fn m2m_grants() -> &'static [sentin8::registration::M2mGrant] {
+    M2M_GRANTS
+}
 
 /// Print the registration section requested by `vertical enroll`.
 ///
@@ -103,7 +125,7 @@ pub fn print(section: Option<String>) -> anyhow::Result<()> {
         schedules: &[],
         audit_findings: None,
         service_actions: None,
-        m2m_grants: Some(M2M_GRANTS),
+        m2m_grants: Some(m2m_grants()),
         openapi_url: "/openapi.json",
         openapi: dump,
     };

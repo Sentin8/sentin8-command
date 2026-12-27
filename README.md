@@ -34,6 +34,7 @@ Command is separate from AI so model availability and provider changes cannot co
 - Chat never approves or applies a change.
 - Every owner mutation reuses a stable replay key and retains owner evidence.
 - A model response is untrusted input and is never a policy decision.
+- Every state-changing write lands an audit row in `command.audit_journal` in the same transaction; the shell drains it to Sys `POST /v1/audit`, and `command.outbox` rows to Bus `POST /v1/produce`. Both tables mirror the canonical SDK DDL and both pushing workloads (`command-audit`, `sentin8:command`) are self-declared at enroll.
 
 ## 7. Open Questions
 

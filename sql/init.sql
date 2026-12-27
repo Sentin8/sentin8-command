@@ -111,27 +111,78 @@ CREATE TABLE IF NOT EXISTS command.evidence (
     UNIQUE (run_step_id, owner_service)
 );
 
+-- Local audit journal (DBX §6.8). Canonical DDL:
+-- sentin8_audit::audit_journal_sql("command") - the shell's boot-step-8c
+-- pusher drains it to Sys POST /v1/audit (see
+-- design/sentin8-audit-journal-provisioning-design.md §2.3).
 CREATE TABLE IF NOT EXISTS command.audit_journal (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    actor_sub TEXT NOT NULL,
-    action TEXT NOT NULL,
-    resource_type TEXT NOT NULL,
-    resource_id TEXT NOT NULL,
-    payload JSONB NOT NULL DEFAULT '{}',
-    delivered BOOLEAN NOT NULL DEFAULT false,
-    env_id UUID NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    env_id          UUID NOT NULL,
+    action          TEXT NOT NULL,
+    target_resource_type TEXT,
+    target_resource_id    TEXT,
+    actor_user_id   TEXT,
+    actor_subject_type TEXT,
+    severity        TEXT NOT NULL DEFAULT 'info',
+    correlation_id  TEXT,
+    before_state    JSONB,
+    after_state     JSONB,
+    details         JSONB,
+    pushed          BOOLEAN NOT NULL DEFAULT false,
+    pushed_at       TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE INDEX IF NOT EXISTS idx_command_audit_journal_unpushed
+    ON command.audit_journal (created_at) WHERE pushed = false;
+ALTER TABLE command.audit_journal ENABLE ROW LEVEL SECURITY;
+ALTER TABLE command.audit_journal FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS audit_journal_dml ON command.audit_journal;
+CREATE POLICY audit_journal_dml ON command.audit_journal
+    USING (sentin8_context_initialized() AND env_id = sentin8_current_env_id())
+    WITH CHECK (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
 
+-- Local outbox (DBX §6.7). Canonical DDL:
+-- sentin8_outbox::outbox_table_sql("command") - the shell's boot-step-8b
+-- relay drains it to Bus POST /v1/produce on command_outbox_changed.
 CREATE TABLE IF NOT EXISTS command.outbox (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    event_type TEXT NOT NULL,
-    payload JSONB NOT NULL,
-    idempotency_key TEXT NOT NULL UNIQUE,
-    delivered BOOLEAN NOT NULL DEFAULT false,
-    env_id UUID NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    env_id          UUID NOT NULL,
+    event_type      TEXT NOT NULL,
+    stream_family   TEXT NOT NULL,
+    payload         JSONB NOT NULL,
+    publisher_id_token  TEXT,
+    publisher_subject   TEXT,
+    relayed         BOOLEAN NOT NULL DEFAULT false,
+    relayed_at      TIMESTAMPTZ,
+    relay_attempts  INT NOT NULL DEFAULT 0,
+    next_retry_at   TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE INDEX IF NOT EXISTS idx_command_outbox_unrelayed
+    ON command.outbox (created_at) WHERE relayed = false;
+ALTER TABLE command.outbox ENABLE ROW LEVEL SECURITY;
+ALTER TABLE command.outbox FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS outbox_select ON command.outbox;
+CREATE POLICY outbox_select ON command.outbox FOR SELECT
+    USING (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
+DROP POLICY IF EXISTS outbox_insert ON command.outbox;
+CREATE POLICY outbox_insert ON command.outbox FOR INSERT
+    WITH CHECK (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
+DROP POLICY IF EXISTS outbox_update ON command.outbox;
+CREATE POLICY outbox_update ON command.outbox FOR UPDATE
+    USING (sentin8_context_initialized() AND env_id = sentin8_current_env_id());
+CREATE OR REPLACE FUNCTION command.command_notify_outbox() RETURNS TRIGGER
+LANGUAGE plpgsql AS $fn$
+BEGIN
+    PERFORM pg_notify('command_outbox_changed', '');
+    RETURN NEW;
+END;
+$fn$;
+DROP TRIGGER IF EXISTS outbox_notify_trigger ON command.outbox;
+CREATE TRIGGER outbox_notify_trigger
+    AFTER INSERT ON command.outbox
+    FOR EACH ROW
+    EXECUTE FUNCTION command.command_notify_outbox();
 
 CREATE INDEX IF NOT EXISTS idx_command_conversations_owner
     ON command.conversations (env_id, owner_sub, updated_at DESC);
@@ -141,17 +192,13 @@ CREATE INDEX IF NOT EXISTS idx_command_plans_target
     ON command.plans (env_id, target_env_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_command_run_steps_pending
     ON command.run_steps (env_id, run_id, state, position);
-CREATE INDEX IF NOT EXISTS idx_command_outbox_pending
-    ON command.outbox (env_id, created_at) WHERE NOT delivered;
-CREATE INDEX IF NOT EXISTS idx_command_audit_pending
-    ON command.audit_journal (env_id, created_at) WHERE NOT delivered;
 
 DO $block$
 DECLARE table_name text;
 BEGIN
     FOREACH table_name IN ARRAY ARRAY[
         'conversations', 'messages', 'drafts', 'plans', 'plan_decisions',
-        'runs', 'run_steps', 'evidence', 'audit_journal', 'outbox'
+        'runs', 'run_steps', 'evidence'
     ] LOOP
         EXECUTE format('ALTER TABLE command.%I ENABLE ROW LEVEL SECURITY', table_name);
         EXECUTE format('ALTER TABLE command.%I FORCE ROW LEVEL SECURITY', table_name);

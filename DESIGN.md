@@ -84,6 +84,7 @@ erDiagram
 | Plan and decisions | Command stores the canonical digest, explicit target, actor, owner and policy revisions, dependencies, affected access, expiry, and append-only approval decisions. No bearer tokens, model transcripts, or secret values. |
 | Run, steps and evidence | Command stores the step state, bounded claim and attempt identity, idempotency key, owner receipt, verification outcome, and audit correlation. Owners store their own idempotency and evidence records with the owner mutation. |
 | Command tables | Command owns `command.conversations`, `command.messages`, `command.drafts`, `command.plans`, `command.plan_decisions`, `command.runs`, `command.run_steps`, and `command.evidence`. Every environment-scoped table has `env_id`, explicit filters, RLS, and FORCE RLS. Conversations and drafts are holder-scoped. Messages inherit their parent conversation visibility. Plans are visible to their owner, environment administrators, or a principal with `sentin8:command:plan:approve`; plan inserts remain owner-bound. Runs and steps are visible to the run actor or environment administrators, and decisions require the approving actor plus the approval scope. Evidence inherits run visibility. Audit and outbox rows are environment-scoped service journals. |
+| Audit and outbox journals | `command.audit_journal` and `command.outbox` mirror the canonical SDK DDL (`sentin8_audit::audit_journal_sql("command")`, `sentin8_outbox::outbox_table_sql("command")`). Handlers write the journal through `sentin8::audit::journal_insert` on the request transaction, so the local row commits atomically with the change; the shell's boot-step-8c pusher drains `audit_journal` to Sys `POST /v1/audit` (`command-audit` M2M workload, `sentin8:sys:audit:write`) and boot-step-8b relay drains `outbox` to Bus `POST /v1/produce` (`sentin8:command` workload, `sentin8:bus:produce`, NOTIFY channel `command_outbox_changed`). Neither table carries the generic `command_<table>_env` policy: the journal uses `audit_journal_dml` and the outbox uses `outbox_select`/`outbox_insert`/`outbox_update`, all gated on `sentin8_context_initialized() AND env_id = sentin8_current_env_id()`. |
 
 Keep environment records keyed by the exact `env_id` with explicit filters, transaction-local tenant context, and forced RLS. Every handler starts a transaction and awaits `sentin8_set_tenant_context(env_id, holding_subject, token_type, scopes, is_platform_admin, false, is_env_admin, acting_user_id)` before its first Command query. The service role does not bypass RLS. Pre-creation org or deployment records are distinct, explicitly scoped records with their own Shield checks and isolation policies, never system-environment fallbacks. Binding a new environment ID to a plan does not expand read access to the journal or expose unrelated targets. Use the platform persistence interfaces and capped pools; no shared owner-table reads.
 
@@ -292,6 +293,8 @@ flowchart TD
 
 Creation recovery requires owner-side idempotency or equivalent durable proof; a matching slug or a duplicate conflict is insufficient. A stale preflight or registry revision invalidates remaining actions and requires a new plan against actual state. Cancellation stops new work, not in-flight effects. Never auto-delete or silently compensate for successful business changes; a supported reversal is a new reviewed change. If journal access fails, the runner issues no new mutation. If the owner cannot recover a lost response, mark the outcome unknown rather than guessing.
 
+Audit and outbox push failures never block a request: the journal row commits with the domain change, and the shell's background pushers retry from the local tables. A Sys outage parks `audit_journal` rows until the next push pass; a Bus outage parks `outbox` rows until the relay's retry budget (`RELAY_MAX_ATTEMPTS`) is exhausted, after which they stay unrelayed for manual replay. Neither outage drops a row.
+
 ## 7. Concurrency & Performance
 
 ```mermaid
@@ -312,6 +315,7 @@ Replay keys are stable across attempts and bound to owner, target, and request d
 3. A blueprint cannot execute a domain transaction, persist a secret value, or transfer a capability to an unverified target.
 4. A journal decision or model output is never authority to bypass live owner checks. No unsupported operation appears verified.
 5. Every completed mutation has owner evidence. Every incomplete or unknown effect is visible and cannot be blindly retried.
+6. Every state-changing Command write lands an `audit_journal` row in the same transaction, written through `sentin8::audit::journal_insert`. The journal and outbox tables match the canonical SDK DDL, and the service declares the `command-audit` and `sentin8:command` M2M workloads so both background pushers are enrollable.
 
 ## 9. Testing Strategy
 

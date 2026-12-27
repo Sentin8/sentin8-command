@@ -39,6 +39,8 @@
 
 Operators and auditors can inspect submission, decisions, application progress, interruption, and verification outcomes. The change record links to authoritative owner evidence. Existing owner events retain their meaning; a command-center event does not represent a payment, booking, membership update, or other owner transaction. Registry changes and owner lifecycle events inform discovery and readiness, not authorization.
 
+Every state-changing action is audited in the same transaction that changes Command state and is forwarded to the platform audit record asynchronously. A platform audit outage delays the record's arrival but never loses it.
+
 ## 5. Business Rules & Invariants
 
 1. The deployment and target environment are part of what is reviewed. An approval cannot be transferred to another target or another version of a plan.
@@ -47,6 +49,7 @@ Operators and auditors can inspect submission, decisions, application progress, 
 4. Build and change are non-destructive by default. Deleting, disabling, or revoking requires an explicit supported operation and a visible impact review.
 5. A partial change is visible. Resume does not repeat completed work blindly, overwrite unrelated changes, or delete live resources to undo a failure.
 6. Performing an operation is distinct from configuring who can perform it. Normal business authorization and approvals apply even when invoked from the same CLI.
+7. Every state-changing action leaves an attributable audit record. The record is written with the change, so an auditable action is never half-recorded; forwarding to the platform audit log retries until it succeeds.
 
 ## 6. Target-User Roles & Use Cases
 

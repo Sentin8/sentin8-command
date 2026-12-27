@@ -7,7 +7,6 @@
 
 const SQL: &str = include_str!("../sql/init.sql");
 const HANDLERS: &str = include_str!("../src/handlers.rs");
-
 #[test]
 fn every_tenant_table_is_enabled_and_forced_through_shared_rls_setup() {
     for table in [
@@ -19,8 +18,6 @@ fn every_tenant_table_is_enabled_and_forced_through_shared_rls_setup() {
         "runs",
         "run_steps",
         "evidence",
-        "audit_journal",
-        "outbox",
     ] {
         assert!(
             SQL.contains(&format!("'{table}'")),
@@ -30,6 +27,87 @@ fn every_tenant_table_is_enabled_and_forced_through_shared_rls_setup() {
     assert!(SQL.contains("ENABLE ROW LEVEL SECURITY"));
     assert!(SQL.contains("FORCE ROW LEVEL SECURITY"));
     assert!(SQL.contains("sentin8_current_env_id() = env_id"));
+}
+
+/// The two shell journal tables mirror the canonical SDK DDL
+/// (`sentin8_audit::audit_journal_sql("command")` and
+/// `sentin8_outbox::outbox_table_sql("command")`) and keep their own
+/// canonical policies rather than the generic env-loop policy
+/// (design/sentin8-audit-journal-provisioning-design.md §2.2a/§2.3).
+///
+/// The one allowed variance is the outbox partial index name: the SDK
+/// template spells it `idx_outbox_unrelayed`, while every platform service
+/// prefixes it with its schema (17 of 19 repos, this one included). The
+/// test normalizes that name before comparing so the rest of the block
+/// stays a verbatim mirror.
+#[test]
+fn audit_journal_and_outbox_mirror_the_canonical_sdk_ddl() {
+    let audit = sentin8::audit::audit_journal_sql("command");
+    let outbox = sentin8::bus::outbox::outbox_table_sql("command")
+        .replace("idx_outbox_unrelayed", "idx_command_outbox_unrelayed");
+    for (label, expected) in [("audit_journal", audit), ("outbox", outbox)] {
+        for line in expected.lines().map(str::trim).filter(|l| !l.is_empty()) {
+            assert!(
+                SQL.contains(line),
+                "init.sql drifts from the canonical {label} DDL: missing line: {line}"
+            );
+        }
+    }
+    for stale in [
+        "actor_sub TEXT NOT NULL,\n    action TEXT NOT NULL,",
+        "idempotency_key TEXT NOT NULL UNIQUE",
+        "delivered BOOLEAN NOT NULL DEFAULT false",
+        "WHERE NOT delivered",
+    ] {
+        assert!(
+            !SQL.contains(stale),
+            "stale pre-canonical journal shape still present: {stale}"
+        );
+    }
+    for policy in [
+        "audit_journal_dml",
+        "outbox_select",
+        "outbox_insert",
+        "outbox_update",
+    ] {
+        assert!(SQL.contains(policy), "missing canonical policy {policy}");
+    }
+    assert!(SQL.contains("command_outbox_changed"));
+}
+
+/// The shell spawns two workloads for this service (boot step 8c audit push,
+/// boot step 8b outbox relay); both scopes must be self-declared so
+/// `vertical enroll` provisions their `auth.m2m_scope_grants` rows.
+#[test]
+fn shell_audit_and_outbox_workloads_are_declared_in_m2m_grants() {
+    let grants = sentin8_command_server::registration::m2m_grants();
+    let has = |workload: &str, scope: &str| {
+        grants
+            .iter()
+            .any(|g| g.workload == workload && g.scopes.contains(&scope))
+    };
+    assert!(
+        has("command-audit", "sentin8:sys:audit:write"),
+        "missing command-audit audit:write grant"
+    );
+    assert!(
+        has("sentin8:command", "sentin8:bus:produce"),
+        "missing sentin8:command bus:produce grant"
+    );
+}
+
+/// Handlers write the journal through the SDK contract, never a hand-rolled
+/// column list (the drifted column set was the live WARN loop).
+#[test]
+fn handlers_write_the_audit_journal_through_the_sdk_contract() {
+    assert!(
+        HANDLERS.contains("sentin8::audit::journal_insert"),
+        "handlers must write through sentin8::audit::journal_insert"
+    );
+    assert!(
+        !HANDLERS.contains("INSERT INTO command.audit_journal"),
+        "hand-rolled audit_journal INSERT must not remain in handlers"
+    );
 }
 
 #[test]
