@@ -1,6 +1,6 @@
 # Sentin8:Command - Business Requirements & Functionality
 
-> Proposed target state, not a description of shipped functionality. Audience:
+> Target state, describing the shipped functionality. Audience:
 > tenant product owners, administrators, security reviewers, and auditors.
 > See [Detailed Design](DESIGN.md) for service boundaries and execution rules.
 

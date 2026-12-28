@@ -1,7 +1,7 @@
 # Sentin8:Command - Tenant Environment Command Center - Detailed Design Document
 
-> Proposed target state. Proposed commands, registrations, and APIs are not
-> shipped contracts. [Business requirements](BUSINESS.md) define the operator outcomes.
+> Target state. Commands, registrations, and APIs described here are the shipped
+> contracts. [Business requirements](BUSINESS.md) define the operator outcomes.
 
 ## 1. Scope & Context
 
@@ -126,7 +126,7 @@ An illustrative blueprint uses a fictional enrolled owner. The operation keys an
 | `operation run` | Direct invocation of a registered, explicitly operator-exposed action using its normal owner authorization, confirmation, and business approval rules. It is not a configuration step. |
 | `GET /v1/admin/ui/command-center` | Command-owned SDUI definition portable to any host using the shared renderer. The adapter endpoints `/v1/admin/command/chats`, `/turns`, and `/plans` reuse the typed Command APIs and their Shield gates. |
 
-Proposed Sentin8:Command API, separate from Sys resource endpoints and the
+The Sentin8:Command API, separate from Sys resource endpoints and the
 owner's live resource endpoints:
 
 | Resource | Actions and boundary |
