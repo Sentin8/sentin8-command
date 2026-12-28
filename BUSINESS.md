@@ -66,6 +66,7 @@ Every state-changing action is audited in the same transaction that changes Comm
 - Every applied operation has a resolved target, an actor, and owner evidence, or is explicitly marked unresolved.
 - Every access change in a verified plan has positive and negative checks; an unsupported check produces a blocked or unverified result, never a pass.
 - An enrolled vertical that supplies the required contracts can be configured without changes to the CLI binary.
+- Operators see the exact running Command build and Captain can drain it safely during rolling upgrades.
 - Track time from draft to verified change, plans blocked before mutation, and interrupted applies recovered without duplicate effects.
 
 ## 8. Dependencies

@@ -264,6 +264,7 @@ does not replace, server-side compare-and-set and authorization.
 - Administrative orchestration cannot run under a broadly privileged shared workload or persist a bearer for unattended use. Resume requires a fresh, authorized operator session, and journal views remain target-scoped. Redact credentials, subject details outside the reviewer's authority, and sensitive resource fields in artifacts and audit output.
 - AI drafts may receive only an explicit sanitized intent and allowlisted schema/context. Model outputs and registry descriptions are untrusted. The planner rejects unknown operations, unsupported constraints, URLs, shell, SQL, and secret values; it never sends the model a write credential or an apply tool. A manual blueprint follows the same validation.
 - Change approval and a domain approval are independent. An owner implements separation of duties, including same-user denial across roles or sessions; a generic workflow decision or CLI confirmation cannot satisfy that rule on its own.
+- The `/v1/health` liveness response carries the canonical `service`, `status`, `version`, and `build` fields. `version` is the stamped binary identity, `build` is the raw build hash, and `active_connections` is emitted from the shared traffic gauge when available. Captain uses these fields for fleet version reporting and rolling-upgrade drain checks.
 
 ## 6. Failure Modes & Recovery
 

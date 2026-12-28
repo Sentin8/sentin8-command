@@ -7,6 +7,15 @@
 
 const SQL: &str = include_str!("../sql/init.sql");
 const HANDLERS: &str = include_str!("../src/handlers.rs");
+const SERVER: &str = include_str!("../src/server.rs");
+
+#[test]
+fn health_reports_captain_build_and_drain_fields() {
+    assert!(SERVER.contains("sentin8::build_info::id()"));
+    assert!(SERVER.contains("sentin8::build_info::build_hash()"));
+    assert!(SERVER.contains("process_active_connections()"));
+}
+
 #[test]
 fn every_tenant_table_is_enabled_and_forced_through_shared_rls_setup() {
     for table in [

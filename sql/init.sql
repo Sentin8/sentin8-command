@@ -204,7 +204,7 @@ BEGIN
         EXECUTE format('ALTER TABLE command.%I FORCE ROW LEVEL SECURITY', table_name);
         EXECUTE format('DROP POLICY IF EXISTS command_%I_env ON command.%I', table_name, table_name);
         EXECUTE format(
-            'CREATE POLICY command_%I_env ON command.%I USING (sentin8_current_env_id() = env_id) WITH CHECK (sentin8_current_env_id() = env_id)',
+            'CREATE POLICY command_%I_env ON command.%I USING (sentin8_context_initialized() AND sentin8_current_env_id() = env_id) WITH CHECK (sentin8_context_initialized() AND sentin8_current_env_id() = env_id)',
             table_name, table_name
         );
     END LOOP;
@@ -213,22 +213,22 @@ $block$;
 
 DROP POLICY IF EXISTS command_conversations_env ON command.conversations;
 CREATE POLICY command_conversations_env ON command.conversations
-    USING (sentin8_current_env_id() = env_id AND (owner_sub = sentin8_current_subject_id() OR sentin8_is_env_admin()))
-    WITH CHECK (sentin8_current_env_id() = env_id AND (owner_sub = sentin8_current_subject_id() OR sentin8_is_env_admin()));
+    USING (sentin8_context_initialized() AND sentin8_current_env_id() = env_id AND (owner_sub = sentin8_current_subject_id() OR sentin8_is_env_admin()))
+    WITH CHECK (sentin8_context_initialized() AND sentin8_current_env_id() = env_id AND (owner_sub = sentin8_current_subject_id() OR sentin8_is_env_admin()));
 
 DROP POLICY IF EXISTS command_drafts_env ON command.drafts;
 CREATE POLICY command_drafts_env ON command.drafts
-    USING (sentin8_current_env_id() = env_id AND (owner_sub = sentin8_current_subject_id() OR sentin8_is_env_admin()))
-    WITH CHECK (sentin8_current_env_id() = env_id AND (owner_sub = sentin8_current_subject_id() OR sentin8_is_env_admin()));
+    USING (sentin8_context_initialized() AND sentin8_current_env_id() = env_id AND (owner_sub = sentin8_current_subject_id() OR sentin8_is_env_admin()))
+    WITH CHECK (sentin8_context_initialized() AND sentin8_current_env_id() = env_id AND (owner_sub = sentin8_current_subject_id() OR sentin8_is_env_admin()));
 
 DROP POLICY IF EXISTS command_messages_env ON command.messages;
 CREATE POLICY command_messages_env ON command.messages
-    USING (sentin8_current_env_id() = env_id AND EXISTS (
+    USING (sentin8_context_initialized() AND sentin8_current_env_id() = env_id AND EXISTS (
         SELECT 1 FROM command.conversations c
         WHERE c.id = conversation_id
           AND (c.owner_sub = sentin8_current_subject_id() OR sentin8_is_env_admin())
     ))
-    WITH CHECK (sentin8_current_env_id() = env_id AND EXISTS (
+    WITH CHECK (sentin8_context_initialized() AND sentin8_current_env_id() = env_id AND EXISTS (
         SELECT 1 FROM command.conversations c
         WHERE c.id = conversation_id
           AND (c.owner_sub = sentin8_current_subject_id() OR sentin8_is_env_admin())
@@ -237,7 +237,8 @@ CREATE POLICY command_messages_env ON command.messages
 DROP POLICY IF EXISTS command_plans_env ON command.plans;
 CREATE POLICY command_plans_env ON command.plans
     USING (
-        sentin8_current_env_id() = env_id
+        sentin8_context_initialized()
+        AND sentin8_current_env_id() = env_id
         AND (
             owner_sub = sentin8_current_subject_id()
             OR sentin8_has_scope('sentin8:command:plan:approve')
@@ -245,7 +246,8 @@ CREATE POLICY command_plans_env ON command.plans
         )
     )
     WITH CHECK (
-        sentin8_current_env_id() = env_id
+        sentin8_context_initialized()
+        AND sentin8_current_env_id() = env_id
         AND (
             owner_sub = sentin8_current_subject_id()
             OR sentin8_has_scope('sentin8:command:plan:approve')
@@ -256,7 +258,8 @@ CREATE POLICY command_plans_env ON command.plans
 DROP POLICY IF EXISTS command_plan_decisions_env ON command.plan_decisions;
 CREATE POLICY command_plan_decisions_env ON command.plan_decisions
     USING (
-        sentin8_current_env_id() = env_id
+        sentin8_context_initialized()
+        AND sentin8_current_env_id() = env_id
         AND EXISTS (
             SELECT 1 FROM command.plans p
             WHERE p.id = plan_id
@@ -269,7 +272,8 @@ CREATE POLICY command_plan_decisions_env ON command.plan_decisions
         )
     )
     WITH CHECK (
-        sentin8_current_env_id() = env_id
+        sentin8_context_initialized()
+        AND sentin8_current_env_id() = env_id
         AND actor_sub = sentin8_current_subject_id()
         AND sentin8_has_scope('sentin8:command:plan:approve')
         AND EXISTS (SELECT 1 FROM command.plans p WHERE p.id = plan_id)
@@ -277,27 +281,27 @@ CREATE POLICY command_plan_decisions_env ON command.plan_decisions
 
 DROP POLICY IF EXISTS command_runs_env ON command.runs;
 CREATE POLICY command_runs_env ON command.runs
-    USING (sentin8_current_env_id() = env_id AND (actor_sub = sentin8_current_subject_id() OR sentin8_is_env_admin()))
-    WITH CHECK (sentin8_current_env_id() = env_id AND (actor_sub = sentin8_current_subject_id() OR sentin8_is_env_admin()));
+    USING (sentin8_context_initialized() AND sentin8_current_env_id() = env_id AND (actor_sub = sentin8_current_subject_id() OR sentin8_is_env_admin()))
+    WITH CHECK (sentin8_context_initialized() AND sentin8_current_env_id() = env_id AND (actor_sub = sentin8_current_subject_id() OR sentin8_is_env_admin()));
 
 DROP POLICY IF EXISTS command_run_steps_env ON command.run_steps;
 CREATE POLICY command_run_steps_env ON command.run_steps
-    USING (sentin8_current_env_id() = env_id AND EXISTS (
+    USING (sentin8_context_initialized() AND sentin8_current_env_id() = env_id AND EXISTS (
         SELECT 1 FROM command.runs r WHERE r.id = run_id
           AND (r.actor_sub = sentin8_current_subject_id() OR sentin8_is_env_admin())
     ))
-    WITH CHECK (sentin8_current_env_id() = env_id AND EXISTS (
+    WITH CHECK (sentin8_context_initialized() AND sentin8_current_env_id() = env_id AND EXISTS (
         SELECT 1 FROM command.runs r WHERE r.id = run_id
           AND (r.actor_sub = sentin8_current_subject_id() OR sentin8_is_env_admin())
     ));
 
 DROP POLICY IF EXISTS command_evidence_env ON command.evidence;
 CREATE POLICY command_evidence_env ON command.evidence
-    USING (sentin8_current_env_id() = env_id AND EXISTS (
+    USING (sentin8_context_initialized() AND sentin8_current_env_id() = env_id AND EXISTS (
         SELECT 1 FROM command.run_steps s JOIN command.runs r ON r.id = s.run_id
         WHERE s.id = run_step_id AND (r.actor_sub = sentin8_current_subject_id() OR sentin8_is_env_admin())
     ))
-    WITH CHECK (sentin8_current_env_id() = env_id AND EXISTS (
+    WITH CHECK (sentin8_context_initialized() AND sentin8_current_env_id() = env_id AND EXISTS (
         SELECT 1 FROM command.run_steps s JOIN command.runs r ON r.id = s.run_id
         WHERE s.id = run_step_id AND (r.actor_sub = sentin8_current_subject_id() OR sentin8_is_env_admin())
     ));

@@ -8,6 +8,7 @@
 use std::sync::Arc;
 
 use axum::routing::{get, post, put};
+use axum::Json;
 
 use crate::config::CommandConfig;
 use crate::handlers;
@@ -37,10 +38,24 @@ pub async fn build_state(core: sentin8::shell::ServiceCore) -> anyhow::Result<Ap
     })
 }
 
+async fn health() -> Json<serde_json::Value> {
+    let Json(response) = crate::handlers::health().await;
+    let mut payload = serde_json::json!({
+        "service": response.service,
+        "status": response.status,
+        "version": sentin8::build_info::id(),
+        "build": sentin8::build_info::build_hash(),
+    });
+    if let Some(count) = sentin8::middleware::traffic_counter::process_active_connections() {
+        payload["active_connections"] = serde_json::json!(count);
+    }
+    Json(payload)
+}
+
 /// Add Command routes to the shell-owned router.
 pub fn routes(router: axum::Router<AppState>) -> axum::Router<AppState> {
     router
-        .route("/v1/health", get(handlers::health))
+        .route("/v1/health", get(health))
         .route("/v1/admin/ui/{page}", get(crate::admin_ui::get_admin_ui))
         .route(
             "/v1/admin/command/chats",
