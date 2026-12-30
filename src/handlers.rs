@@ -680,7 +680,7 @@ pub async fn chat_turn(
         .header("X-Sentin8-Env-Id", env_id.to_string())
         .json(&serde_json::json!({
             "model": body.model,
-            "instructions": "Return only JSON with explanation, open_questions, and blueprint. The blueprint must retain the full accepted target and every accepted declaration. Never include secrets, credentials, URLs, shell, SQL, approval, or execution requests.",
+            "instructions": CHAT_TURN_INSTRUCTIONS,
             "input": serde_json::json!({
                 "operator": body.input,
                 "accepted_revision": revision,
@@ -702,16 +702,12 @@ pub async fn chat_turn(
             StatusCode::BAD_GATEWAY,
             "AI response omitted output_text".into(),
         ))?;
-    let proposal: serde_json::Value = serde_json::from_str(output).map_err(|e| {
+    let proposal: serde_json::Value = parse_proposal_json(output).map_err(|e| {
         (
             StatusCode::UNPROCESSABLE_ENTITY,
             format!("AI proposal is not JSON: {e}"),
         )
     })?;
-    let candidate = proposal.get("blueprint").cloned().ok_or((
-        StatusCode::UNPROCESSABLE_ENTITY,
-        "AI proposal omitted blueprint".into(),
-    ))?;
     let questions = proposal
         .get("open_questions")
         .cloned()
@@ -727,6 +723,10 @@ pub async fn chat_turn(
         .and_then(serde_json::Value::as_str)
         .unwrap_or("Draft updated")
         .to_string();
+    // A proposal without a `blueprint` is a clarification (sentin8-command
+    // DESIGN §4.1): the draft stays exactly as accepted and the revision
+    // does NOT advance. A present blueprint is validated through the same
+    // draft transition; an invalid one is still a 422.
     let accepted_blueprint = EnvironmentBlueprint::parse_json(
         &serde_json::to_string(&accepted)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
@@ -738,27 +738,35 @@ pub async fn chat_turn(
             .map_err(|_| (StatusCode::CONFLICT, "negative draft revision".into()))?,
         accepted_blueprint,
     );
-    let candidate_text = serde_json::to_string(&candidate)
-        .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e.to_string()))?;
-    draft
-        .accept(
-            body.expected_revision.try_into().unwrap_or(0),
-            &candidate_text,
-        )
-        .map_err(|e| (StatusCode::CONFLICT, e.to_string()))?;
-    let canonical = serde_json::to_value(draft.accepted())
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    if canonical
-        .get("target")
-        .and_then(|v| v.get("deployment"))
-        .and_then(serde_json::Value::as_str)
-        != Some(accepted_deployment)
-    {
-        return Err((
-            StatusCode::CONFLICT,
-            "AI proposal changed target deployment".into(),
-        ));
-    }
+    let mut next_revision = body.expected_revision;
+    let canonical = match proposal.get("blueprint") {
+        Some(candidate) => {
+            let candidate_text = serde_json::to_string(candidate)
+                .map_err(|e| (StatusCode::UNPROCESSABLE_ENTITY, e.to_string()))?;
+            draft
+                .accept(
+                    body.expected_revision.try_into().unwrap_or(0),
+                    &candidate_text,
+                )
+                .map_err(|e| (StatusCode::CONFLICT, e.to_string()))?;
+            let canonical = serde_json::to_value(draft.accepted())
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+            if canonical
+                .get("target")
+                .and_then(|v| v.get("deployment"))
+                .and_then(serde_json::Value::as_str)
+                != Some(accepted_deployment)
+            {
+                return Err((
+                    StatusCode::CONFLICT,
+                    "AI proposal changed target deployment".into(),
+                ));
+            }
+            next_revision = body.expected_revision + 1;
+            canonical
+        }
+        None => accepted,
+    };
 
     let mut tx = begin_tx(&state, &caller, env_id).await?;
     let next_sequence: i64 = sqlx::query_scalar(
@@ -770,13 +778,18 @@ pub async fn chat_turn(
     sqlx::query("INSERT INTO command.messages (conversation_id, seq, role, content, env_id) VALUES ($1,$2,'assistant',$3,$4)")
         .bind(id).bind(next_sequence + 1).bind(serde_json::json!({"text": explanation, "proposal": proposal})).bind(env_id)
         .execute(&mut *tx).await.map_err(err_db)?;
+    // Compare-and-set at the expected revision: advance to `next_revision`
+    // only when the row is still at the caller's expected revision. A
+    // blueprint-less clarification writes `next_revision == expected` so the
+    // draft is untouched.
     let updated = sqlx::query(
-        r#"UPDATE command.drafts SET revision = revision + 1, blueprint = $3,
-              open_questions = $4, updated_at = now()
-           WHERE conversation_id = $1 AND env_id = $2 AND revision = $5"#,
+        r#"UPDATE command.drafts SET revision = $3, blueprint = $4,
+              open_questions = $5, updated_at = now()
+           WHERE conversation_id = $1 AND env_id = $2 AND revision = $6"#,
     )
     .bind(id)
     .bind(env_id)
+    .bind(next_revision)
     .bind(&canonical)
     .bind(&questions)
     .bind(body.expected_revision)
@@ -789,6 +802,38 @@ pub async fn chat_turn(
     let chat = chat_from_row(load_chat(&mut tx, id, env_id).await?);
     tx.commit().await.map_err(err_db)?;
     Ok(Json(ChatTurnRecord { chat, explanation }))
+}
+
+/// The structured-proposal instruction sent to Sentin8:AI.
+///
+/// It names the exact JSON object the parser reads (`explanation`,
+/// `open_questions`, `blueprint`) and that `blueprint` is the
+/// EnvironmentBlueprint object itself, copied from the accepted target - a
+/// small local instruct model otherwise echoes the request envelope
+/// (`operator` / `accepted_revision` / `draft_projection`) as the blueprint.
+const CHAT_TURN_INSTRUCTIONS: &str = "Return only a JSON object with keys explanation (string), open_questions (array of strings), and blueprint. \
+blueprint MUST be the environment blueprint object itself: {\"apiVersion\":\"sentin8.io/environment/v1\",\"kind\":\"EnvironmentBlueprint\",\"target\":{\"deployment\":...,\"organization\":...,\"environment\":...}}. \
+Copy the accepted target from draft_projection.target exactly, and retain every accepted declaration. Do not echo operator, accepted_revision, or draft_projection keys. \
+Never include secrets, credentials, URLs, shell, SQL, approval, or execution requests.";
+
+/// Parse the model's structured proposal, tolerating markdown code fences
+/// some local instruct models wrap JSON in (```` ```json ... ``` ````).
+fn parse_proposal_json(output: &str) -> Result<serde_json::Value, serde_json::Error> {
+    let trimmed = output.trim();
+    if let Ok(value) = serde_json::from_str(trimmed) {
+        return Ok(value);
+    }
+    // Strip a leading ```json / ``` fence and its closing fence, then parse
+    // the enclosed object.
+    let stripped = trimmed
+        .strip_prefix("```json")
+        .or_else(|| trimmed.strip_prefix("```"))
+        .map(str::trim)
+        .map(|s| s.strip_suffix("```").unwrap_or(s).trim());
+    match stripped {
+        Some(body) => serde_json::from_str(body),
+        None => serde_json::from_str(trimmed),
+    }
 }
 
 fn draft_projection(blueprint: &serde_json::Value) -> serde_json::Value {
@@ -2475,5 +2520,37 @@ mod tests {
                 "/services/bank8:payments/webhook"
             ]
         );
+    }
+}
+
+#[cfg(test)]
+mod proposal_parse_tests {
+    //! The structured-proposal parser tolerates code fences some local
+    //! instruct models wrap JSON in (a 0.5B model answers ```json ... ```).
+
+    use super::parse_proposal_json;
+
+    #[test]
+    fn plain_json_parses() {
+        assert_eq!(parse_proposal_json(r#"{"explanation":"x"}"#).unwrap()["explanation"], "x");
+    }
+
+    #[test]
+    fn json_in_code_fences_parses() {
+        let fenced = "```json\n{\"explanation\":\"x\",\"open_questions\":[]}\n```";
+        let v = parse_proposal_json(fenced).unwrap();
+        assert_eq!(v["explanation"], "x");
+        assert!(v["open_questions"].is_array());
+    }
+
+    #[test]
+    fn bare_code_fences_parse() {
+        let fenced = "```\n{\"explanation\":\"y\"}\n```";
+        assert_eq!(parse_proposal_json(fenced).unwrap()["explanation"], "y");
+    }
+
+    #[test]
+    fn non_json_is_an_error() {
+        assert!(parse_proposal_json("not json at all").is_err());
     }
 }

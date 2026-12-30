@@ -250,6 +250,18 @@ Sentin8:Command stores the conversation profile, accepted blueprint, server-boun
 
 Each turn returns an explanation, a clarification, or a typed change to the current draft. Validate changes against the blueprint schema before recording a revision; compare the expected revision to prevent concurrent turns from overwriting each other. A failed or conflicting turn leaves the last accepted draft intact. Recheck current capabilities before preview. Accept only a sanitized projection of authorized read-only context before calling the model. This profile does not expose general agent tools or mutation, approval, or operation-run tools. An explicit preview freezes a plan independently of the conversation; later edits require a new preview and approval. Conversational assent cannot create a change decision or start an apply.
 
+- **A proposal without a `blueprint` is a clarification.** The structured
+  model reply carries `explanation` and `open_questions`; when it omits
+  `blueprint` the turn records the transcript and returns the explanation
+  without advancing the draft revision. A model that answers conversationally
+  never forces a schema failure and cannot corrupt the accepted draft. A
+  present-but-invalid blueprint is still a 422.
+- The structured-proposal instruction names the exact JSON object
+  (`explanation`, `open_questions`, `blueprint` = the EnvironmentBlueprint
+  copied from `draft_projection`), and the parser tolerates a markdown
+  ```json fence around the object - a small local instruct model otherwise
+  wraps JSON in a fence or echoes the request envelope.
+
 Sentin8:Command persists the draft transition in its own table after applying an expected revision and a proposed full blueprint
 envelope. The envelope repeats the bound target and includes previously accepted
 configuration. Before acceptance, validate the envelope, reject target changes
