@@ -265,6 +265,7 @@ does not replace, server-side compare-and-set and authorization.
 - AI drafts may receive only an explicit sanitized intent and allowlisted schema/context. Model outputs and registry descriptions are untrusted. The planner rejects unknown operations, unsupported constraints, URLs, shell, SQL, and secret values; it never sends the model a write credential or an apply tool. A manual blueprint follows the same validation.
 - Change approval and a domain approval are independent. An owner implements separation of duties, including same-user denial across roles or sessions; a generic workflow decision or CLI confirmation cannot satisfy that rule on its own.
 - The `/v1/health` liveness response carries the canonical `service`, `status`, `version`, and `build` fields. `version` is the stamped binary identity, `build` is the raw build hash, and `active_connections` is emitted from the shared traffic gauge when available. Captain uses these fields for fleet version reporting and rolling-upgrade drain checks.
+- The database-free `sentin8-tls` HostContextResolver resolves hostnames through Sys `GET /v1/resolve/hostname` with the service's cert-bound `sentin8-command-tls` workload (`sentin8:sys:instances:read`). Every service declares this workload in its `m2m_grants` at enrollment; without it auth refuses the resolver's identity (401), the identity lookup fails closed with empty scopes, and every authorized request answers 403.
 
 ## 6. Failure Modes & Recovery
 
@@ -317,6 +318,7 @@ Replay keys are stable across attempts and bound to owner, target, and request d
 4. A journal decision or model output is never authority to bypass live owner checks. No unsupported operation appears verified.
 5. Every completed mutation has owner evidence. Every incomplete or unknown effect is visible and cannot be blindly retried.
 6. Every state-changing Command write lands an `audit_journal` row in the same transaction, written through `sentin8::audit::journal_insert`. The journal and outbox tables match the canonical SDK DDL, and the service declares the `command-audit` and `sentin8:command` M2M workloads so both background pushers are enrollable.
+7. The service declares the `sentin8-command-tls` M2M workload (`sentin8:sys:instances:read`) so the shell's database-free HostContextResolver can resolve hostnames on a cache miss; a service without that grant cannot authenticate its own resolver identity.
 
 ## 9. Testing Strategy
 

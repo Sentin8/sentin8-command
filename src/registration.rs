@@ -58,6 +58,15 @@ const M2M_GRANTS: &[sentin8::registration::M2mGrant] = &[
         workload: "command-policy",
         scopes: &["sentin8:bus:consume", "sentin8:stat:measure"],
     },
+    // (design/sentin8-vertical-data-plane-contract.md §VDC.7): the database-free
+    // HostContextResolver's resolve workload - cache miss calls Sys
+    // `GET /v1/resolve/hostname`. Every service declares its own; without it
+    // auth refuses the resolver identity (401) and the handler identity
+    // resolution fails closed with empty scopes (DESIGN.md §5, §8 invariant 7).
+    sentin8::registration::M2mGrant {
+        workload: "sentin8-command-tls",
+        scopes: &["sentin8:sys:instances:read"],
+    },
 ];
 
 /// The M2M workload grants this service self-declares at enroll.
