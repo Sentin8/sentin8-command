@@ -82,6 +82,75 @@ pub fn m2m_grants() -> &'static [sentin8::registration::M2mGrant] {
 ///
 /// # Errors
 ///
+/// Cross-service actions the Command Center pipeline exposes to the BFF
+/// action proxy and the Sentin8:AI `http_action` tool dispatch
+/// (`sentin8-command` DESIGN.md §4.5, "Agent tool dispatch").
+///
+/// The agent loop names an ACTION; the gateway resolves the URL from the
+/// `sys.service_actions` row and forwards the CALLER's bearer, so Command
+/// re-authorizes every call exactly as it does for a human caller. Path
+/// parameters are declared with braces so the gateway's `expand_endpoint`
+/// requires the model to supply them (missing = a correctable error, never
+/// a malformed URL).
+const SERVICE_ACTIONS: &[sentin8::registration::ServiceActionEntry] = &[
+    sentin8::registration::ServiceActionEntry {
+        action: "command.chat.create",
+        service_type: "sentin8:command",
+        platform_domain_key: "command",
+        method: "POST",
+        endpoint: "/v1/environment-chats",
+        scope: "sentin8:command:chat:write",
+    },
+    sentin8::registration::ServiceActionEntry {
+        action: "command.chat.turn",
+        service_type: "sentin8:command",
+        platform_domain_key: "command",
+        method: "POST",
+        endpoint: "/v1/environment-chats/{id}/turns",
+        scope: "sentin8:command:chat:write",
+    },
+    sentin8::registration::ServiceActionEntry {
+        action: "command.plan.create",
+        service_type: "sentin8:command",
+        platform_domain_key: "command",
+        method: "POST",
+        endpoint: "/v1/environment-change-plans",
+        scope: "sentin8:command:plan:write",
+    },
+    sentin8::registration::ServiceActionEntry {
+        action: "command.plan.decide",
+        service_type: "sentin8:command",
+        platform_domain_key: "command",
+        method: "POST",
+        endpoint: "/v1/environment-change-plans/{id}/decisions",
+        scope: "sentin8:command:plan:approve",
+    },
+    sentin8::registration::ServiceActionEntry {
+        action: "command.run.create",
+        service_type: "sentin8:command",
+        platform_domain_key: "command",
+        method: "POST",
+        endpoint: "/v1/environment-change-runs",
+        scope: "sentin8:command:run:write",
+    },
+    sentin8::registration::ServiceActionEntry {
+        action: "command.run.step",
+        service_type: "sentin8:command",
+        platform_domain_key: "command",
+        method: "POST",
+        endpoint: "/v1/environment-change-runs/{id}/steps/{position}/execute",
+        scope: "sentin8:command:run:write",
+    },
+    sentin8::registration::ServiceActionEntry {
+        action: "command.run.verify",
+        service_type: "sentin8:command",
+        platform_domain_key: "command",
+        method: "POST",
+        endpoint: "/v1/environment-change-runs/{id}/verify",
+        scope: "sentin8:command:run:read",
+    },
+];
+
 /// Returns an error when the registration serializer cannot emit the section.
 pub fn print(section: Option<String>) -> anyhow::Result<()> {
     #[cfg(not(test))]
@@ -133,7 +202,7 @@ pub fn print(section: Option<String>) -> anyhow::Result<()> {
         event_triggers: &[],
         schedules: &[],
         audit_findings: None,
-        service_actions: None,
+        service_actions: Some(SERVICE_ACTIONS),
         m2m_grants: Some(m2m_grants()),
         openapi_url: "/openapi.json",
         openapi: dump,

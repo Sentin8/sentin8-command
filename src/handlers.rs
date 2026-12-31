@@ -1585,6 +1585,35 @@ pub async fn create_lifecycle_plan(
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let digest = blake3::hash(canonical.as_bytes()).to_hex().to_string();
     let mut tx = begin_tx(&state, &caller, env_id).await?;
+    // Content-addressed like every other plan (DESIGN.md §8 invariant 8):
+    // a retried lifecycle build returns the existing plan.
+    let existing = sqlx::query(
+        "SELECT id, target_env_id, digest, state, steps FROM command.plans WHERE digest = $1 AND env_id = $2",
+    )
+    .bind(&digest)
+    .bind(env_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(err_db)?;
+    if let Some(row) = existing {
+        let state: String = row.get("state");
+        tx.commit().await.map_err(err_db)?;
+        if !plan_state_is_reusable(&state) {
+            return Err((
+                StatusCode::CONFLICT,
+                format!(
+                    "a plan for this build digest already reached state {state}; change the build request before planning again"
+                ),
+            ));
+        }
+        return Ok(Json(PlanRecord {
+            id: row.get("id"),
+            target_env_id: row.get("target_env_id"),
+            digest: row.get("digest"),
+            state,
+            steps: row.get("steps"),
+        }));
+    }
     let id: Uuid = sqlx::query_scalar(
         r#"INSERT INTO command.plans
            (conversation_id, owner_sub, target_org_id, target_env_id, digest, blueprint, steps, expires_at, env_id)
@@ -1765,6 +1794,39 @@ pub async fn create_plan(
             StatusCode::CONFLICT,
             "draft revision changed during preflight".into(),
         ));
+    }
+    // Idempotent planning (DESIGN.md §8 invariant 8): a plan is
+    // content-addressed by (digest, env_id), so planning an UNCHANGED draft
+    // again returns the existing plan instead of failing the unique
+    // constraint. A plan in a terminal state is not reused - its digest was
+    // already decided against; the operator must amend the draft to plan
+    // again (a changed draft produces a new digest).
+    let existing = sqlx::query(
+        "SELECT id, target_env_id, digest, state, steps FROM command.plans WHERE digest = $1 AND env_id = $2",
+    )
+    .bind(&digest)
+    .bind(env_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(err_db)?;
+    if let Some(row) = existing {
+        let state: String = row.get("state");
+        tx.commit().await.map_err(err_db)?;
+        if !plan_state_is_reusable(&state) {
+            return Err((
+                StatusCode::CONFLICT,
+                format!(
+                    "a plan for this draft digest already reached state {state}; amend the draft before planning again"
+                ),
+            ));
+        }
+        return Ok(Json(PlanRecord {
+            id: row.get("id"),
+            target_env_id: row.get("target_env_id"),
+            digest: row.get("digest"),
+            state,
+            steps: row.get("steps"),
+        }));
     }
     let id: Uuid = sqlx::query_scalar(
         r#"INSERT INTO command.plans
@@ -2552,5 +2614,43 @@ mod proposal_parse_tests {
     #[test]
     fn non_json_is_an_error() {
         assert!(parse_proposal_json("not json at all").is_err());
+    }
+}
+
+/// Whether an existing plan for the same `(digest, env_id)` may be reused by
+/// a repeated plan request (DESIGN.md §8 invariant 8).
+///
+/// Active/in-flight states are reusable (the request is idempotent); a plan
+/// that already reached a terminal state is never re-served - the caller is
+/// told to amend the draft.
+fn plan_state_is_reusable(state: &str) -> bool {
+    matches!(
+        state,
+        "planned" | "approved" | "applying" | "blocked" | "configured"
+    )
+}
+
+#[cfg(test)]
+mod plan_reuse_tests {
+    //! DESIGN.md §8 invariant 8: a repeated plan request reuses an active
+    //! plan and refuses a terminal one.
+
+    use super::plan_state_is_reusable;
+
+    #[test]
+    fn active_plan_states_are_reusable() {
+        for state in ["planned", "approved", "applying", "blocked", "configured"] {
+            assert!(plan_state_is_reusable(state), "{state} must be reusable");
+        }
+    }
+
+    #[test]
+    fn terminal_plan_states_are_never_reused() {
+        for state in ["rejected", "stale", "cancelled", "verified"] {
+            assert!(
+                !plan_state_is_reusable(state),
+                "{state} must never be reused"
+            );
+        }
     }
 }

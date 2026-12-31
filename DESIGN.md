@@ -270,6 +270,78 @@ after all checks pass. Existing service settings can be replaced explicitly;
 missing keys are not removal instructions. This local check complements, but
 does not replace, server-side compare-and-set and authorization.
 
+### 4.5 Agent tool dispatch (the model-driven command path)
+
+The Command Center pipeline (chat -> validated blueprint draft -> immutable
+plan -> human decision -> run -> step execution -> verification) is also
+reachable by a **model** through the Sentin8:AI agent loop: the model chooses
+which step to call next, the gateway dispatches the registered action with the
+caller's own bearer, and Command re-authorizes every call exactly as it does
+for a human caller. This is the same surface the Dash panel's chat drives - one
+contract, two callers.
+
+```mermaid
+sequenceDiagram
+    participant M as Model (agent turn)
+    participant G as Sentin8:AI gateway
+    participant C as Sentin8:Command
+    participant S as Sentin8:Sys (owner)
+    M->>G: tool_call command_chat_turn
+    G->>C: POST /v1/environment-chats/{id}/turns (caller bearer)
+    C-->>G: explanation + blueprint draft revision
+    M->>G: tool_call command_plan
+    G->>C: POST /v1/environment-change-plans
+    C-->>G: plan id + digest + diff steps
+    M->>G: tool_call command_approve (operator-gated)
+    G->>C: POST /v1/environment-change-plans/{id}/decisions
+    C-->>G: plan state
+    M->>G: tool_call command_run_step
+    G->>C: POST /v1/environment-change-runs/{id}/steps/{position}/execute
+    C->>S: PUT /v1/env/{env}/services (owner write, idempotency-keyed)
+    C-->>G: step state + owner receipt
+    M->>G: tool_call command_verify
+    G->>C: POST /v1/environment-change-runs/{id}/verify
+    C-->>G: verified run state
+```
+
+Command registers the pipeline as `service_actions` (the registry the BFF
+action proxy and the AI `http_action` tool dispatch both resolve), with
+`platform_domain_key = "command"`:
+
+| action | method + endpoint | scope |
+|---|---|---|
+| `command.chat.create` | `POST /v1/environment-chats` | `sentin8:command:chat:write` |
+| `command.chat.turn` | `POST /v1/environment-chats/{id}/turns` | `sentin8:command:chat:write` |
+| `command.plan.create` | `POST /v1/environment-change-plans` | `sentin8:command:plan:write` |
+| `command.plan.decide` | `POST /v1/environment-change-plans/{id}/decisions` | `sentin8:command:plan:approve` |
+| `command.run.create` | `POST /v1/environment-change-runs` | `sentin8:command:run:write` |
+| `command.run.step` | `POST /v1/environment-change-runs/{id}/steps/{position}/execute` | `sentin8:command:run:write` |
+| `command.run.verify` | `POST /v1/environment-change-runs/{id}/verify` | `sentin8:command:run:read` |
+
+Rules and boundaries, not negotiable:
+
+- **The agent never escalates authority.** The gateway forwards the *caller's*
+  bearer verbatim and Command runs its normal `authorize()` (live Shield role
+  check) plus `holding_env()` on every call. A tool row's `required_scope` is a
+  pre-filter that hides a tool from a caller who lacks the scope; the owner
+  still decides.
+- **Irreversible steps stay human.** `command.plan.decide` is the one action
+  whose tool row sets `requires_confirmation = true` and `side_effect =
+  "irreversible"`, so a model's attempt to approve pauses for a human decision
+  (`ai.approvals`) instead of applying. Additionally Command itself refuses a
+  self-approval: the plan's `owner_sub` cannot post the approving decision
+  ("proposer cannot approve the plan"), which is why an assisted change is
+  approved by a second authorized operator.
+- **Path parameters travel as tool arguments.** `sys.service_actions` rows
+  carry `{id}`/`{position}` templates; the gateway runs `expand_endpoint` and
+  requires the model to supply them, surfacing a missing parameter as a
+  correctable error rather than a malformed URL.
+- **The pipeline is resumable.** Every action is idempotent under its own key
+  (`turn_id`, plan `digest`, `replay_key`, `X-Idempotency-Key`), so a retried
+  agent step cannot double-apply a change. `command_plan` on a digest that
+  already has a plan in the env reuses that plan instead of failing the unique
+  constraint (DESIGN.md §8 invariant 8).
+
 ## 5. Security & Tenant Isolation
 
 - Device sign-in authenticates the operator. The owner authorizes the exact target and resource with live Shield rules. Use supported environment-bound credentials and tenant context; reject missing or mismatched bindings. A scope is a pre-filter, not the authorization decision.
@@ -331,6 +403,7 @@ Replay keys are stable across attempts and bound to owner, target, and request d
 5. Every completed mutation has owner evidence. Every incomplete or unknown effect is visible and cannot be blindly retried.
 6. Every state-changing Command write lands an `audit_journal` row in the same transaction, written through `sentin8::audit::journal_insert`. The journal and outbox tables match the canonical SDK DDL, and the service declares the `command-audit` and `sentin8:command` M2M workloads so both background pushers are enrollable.
 7. The service declares the `sentin8-command-tls` M2M workload (`sentin8:sys:instances:read`) so the shell's database-free HostContextResolver can resolve hostnames on a cache miss; a service without that grant cannot authenticate its own resolver identity.
+8. A plan is content-addressed by `(digest, env_id)`: planning an unchanged draft returns the existing plan while it is still active (`planned`, `approved`, `applying`, `blocked`, `configured`) instead of failing the unique constraint, so a retried or agent-driven call is idempotent. A plan that reached a terminal state (`rejected`, `stale`, `cancelled`, `verified`) is never reused - the caller is told to amend the draft - so a completed plan can never be silently re-served as if it were pending.
 
 ## 9. Testing Strategy
 
